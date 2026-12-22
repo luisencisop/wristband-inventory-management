@@ -151,7 +151,21 @@ public ResponseEntity<?> editarUsuario(
         return ResponseEntity.badRequest()
                 .body("Ese nombre de usuario ya existe.");
     }
+    // Evitar quitar el rol ADMIN al último administrador activo
+    if ("ADMIN".equals(existente.getRol())
+            && !"ADMIN".equals(datos.rol())
+            && existente.isActivo()) {
 
+        long administradoresActivos = usuarioRepository.findAll()
+                .stream()
+                .filter(u -> "ADMIN".equals(u.getRol()) && u.isActivo())
+                .count();
+
+        if (administradoresActivos <= 1) {
+            return ResponseEntity.badRequest()
+                    .body("No puedes quitar el rol al último administrador activo.");
+        }
+    }
     existente.setNombre(datos.nombre().trim());
     existente.setUsername(nuevoUsername);
     existente.setRol(datos.rol());
