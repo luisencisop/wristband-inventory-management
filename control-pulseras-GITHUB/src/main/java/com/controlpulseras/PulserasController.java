@@ -60,9 +60,12 @@ public Dto.Estado recepcion(
 }
 
     @DeleteMapping("/movimientos/{id}")
-    public Dto.Estado anular(@PathVariable("id") Long id) {
-        synchronized (candado) {
-            return service.anular(id);
-        }
+public Dto.Estado anular(
+        @PathVariable("id") Long id,
+        @AuthenticationPrincipal Usuario usuario) {
+
+    synchronized (candado) {
+        return service.anular(id, usuario);
     }
+}
 }
