@@ -128,19 +128,54 @@ public class PulserasService {
     // Anular un movimiento (revierte el inventario)
     // ------------------------------------------------------------------
     @Transactional
-    public Dto.Estado anular(Long id) {
-        Movimiento m = movimientos.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Ese movimiento ya no existe"));
-        if (RECEPCION.equals(m.getTipo())) {
-            int[] stock = calcularStock(movimientos.findAllByOrderByIdDesc());
-            if (stock[0] - m.getStaff() < 0 || stock[1] - m.getInvitados() < 0) {
-                throw new ApiException(HttpStatus.CONFLICT,
-                        "No se puede anular: el inventario quedaría negativo (esas pulseras ya se entregaron)");
-            }
-        }
-        movimientos.delete(m);
-        return estado();
+public Dto.Estado anular(Long id, Usuario usuario) {
+
+    if (usuario == null) {
+        throw new ApiException(
+                HttpStatus.UNAUTHORIZED,
+                "Debes iniciar sesión."
+        );
     }
+
+    Movimiento m = movimientos.findById(id)
+            .orElseThrow(() -> new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    "Ese movimiento ya no existe"
+            ));
+
+    // El ADMIN puede anular cualquier movimiento.
+    // El OPERADOR solo puede anular sus propios movimientos.
+    if (!"ADMIN".equals(usuario.getRol())
+            && (m.getUsuario() == null
+            || !m.getUsuario().getId().equals(usuario.getId()))) {
+
+        throw new ApiException(
+                HttpStatus.FORBIDDEN,
+                "Solo puedes anular tus propios movimientos."
+        );
+    }
+
+    // Comprobar que la anulación no deje el inventario negativo.
+    if (RECEPCION.equals(m.getTipo())) {
+
+        int[] stock = calcularStock(
+                movimientos.findAllByOrderByIdDesc()
+        );
+
+        if (stock[0] - m.getStaff() < 0
+                || stock[1] - m.getInvitados() < 0) {
+
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "No se puede anular: el inventario quedaría negativo (esas pulseras ya se entregaron)"
+            );
+        }
+    }
+
+    movimientos.delete(m);
+
+    return estado();
+}
 
     // ------------------------------------------------------------------
     // Ayudas
